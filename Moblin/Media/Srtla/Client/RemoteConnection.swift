@@ -174,10 +174,10 @@ class RemoteConnection: @unchecked Sendable {
         recovery.startSocket()
         probationProbeSequences.removeAll()
         socket.stateUpdateHandler = { [weak self, weak socket] state in
-            guard let self, let socket, self.connection === socket else {
+            guard let self, let socket, connection === socket else {
                 return
             }
-            self.handleStateUpdate(to: state)
+            handleStateUpdate(to: state)
         }
         socket.start(queue: srtlaClientQueue)
         receivePackets()
@@ -409,17 +409,16 @@ class RemoteConnection: @unchecked Sendable {
         socket.batch {
             for index in 0 ..< connectionReceiveBatchSize {
                 socket.receiveMessage { [weak self, weak socket] packet, _, _, error in
-                    guard let self, let socket, self.handleReceivedMessage(packet: packet, from: socket) else {
-                        return
-                    }
-                    guard index == connectionReceiveBatchSize - 1 else {
+                    guard let self, let socket, handleReceivedMessage(packet: packet, from: socket),
+                          index == connectionReceiveBatchSize - 1
+                    else {
                         return
                     }
                     if let error {
-                        logger.info("srtla: \(self.typeString): Receive \(error)")
+                        logger.info("srtla: \(typeString): Receive \(error)")
                         return
                     }
-                    self.receivePackets()
+                    receivePackets()
                 }
             }
         }
@@ -438,7 +437,9 @@ class RemoteConnection: @unchecked Sendable {
     private func sendPacket(packet: Data, probationProbe: Bool = false) {
         if isSrtDataPacket(packet: packet) {
             if !probationProbe {
-                packetsInFlight.insert(getSrtSequenceNumber(packet: packet))
+                let sequence = getSrtSequenceNumber(packet: packet)
+                packetsInFlight.insert(sequence)
+                probationProbeSequences.removeValue(forKey: sequence)
             }
             if type != nil {
                 recovery.sent()

@@ -57,6 +57,9 @@ struct SrtlaProbeAccountingSuite {
             let registeredReplacement = fresh.handleReceivedMessage(packet: reg3, from: replacement)
             #expect(registeredReplacement)
             fresh.sendProbationProbe(packet: data, now: now)
+            var secondProbe = Data(count: 16)
+            secondProbe.setUInt32Be(value: 40)
+            fresh.sendProbationProbe(packet: secondProbe, now: now + .milliseconds(40))
             let acceptedRetiredAck = fresh.handleReceivedMessage(packet: ack, from: oldSocket)
             #expect(!acceptedRetiredAck)
             #expect(!fresh.hasDeliveredData)
@@ -83,6 +86,29 @@ struct SrtlaProbeAccountingSuite {
             let acceptedOriginalAck = fresh.handleReceivedMessage(packet: ack, from: replacement)
             #expect(acceptedOriginalAck)
             #expect(fresh.score() == idleScore + 1)
+
+            let retransmissionScore = fresh.score()
+            data.setUInt32Be(value: 42)
+            fresh.sendSrtPacket(packet: data)
+            #expect(fresh.score() < retransmissionScore)
+            ack.setUInt32Be(value: 42, offset: 4)
+            let acceptedRetransmissionAck = fresh.handleReceivedMessage(packet: ack, from: replacement)
+            #expect(acceptedRetransmissionAck)
+            #expect(fresh.score() == retransmissionScore + 1)
+
+            let cumulativeFirstScore = fresh.score()
+            fresh.sendSrtPacket(packet: secondProbe)
+            #expect(fresh.score() < cumulativeFirstScore)
+            let acceptedSecondCumulativeAck = fresh.handleReceivedMessage(
+                packet: cumulativeAck,
+                from: replacement
+            )
+            #expect(acceptedSecondCumulativeAck)
+            #expect(fresh.score() == cumulativeFirstScore)
+            ack.setUInt32Be(value: 40, offset: 4)
+            let acceptedCumulativeFirstAck = fresh.handleReceivedMessage(packet: ack, from: replacement)
+            #expect(acceptedCumulativeFirstAck)
+            #expect(fresh.score() == cumulativeFirstScore + 1)
         }
     }
 
