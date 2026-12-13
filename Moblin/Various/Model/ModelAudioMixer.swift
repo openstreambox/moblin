@@ -21,18 +21,23 @@ func makeAudioMixerOutputFormat(audio: SettingsAudio) -> AudioMixerOutputFormat 
 let micDelayRange: ClosedRange<Double> = -0.5 ... 0.5
 
 extension Model {
-    func updateAudioMixerEnabled() {
-        setAudioChannelsMap(channelsMap: makeAudioEncoderChannelsMap())
-        mic.isMixing = database.debug.audioMixer
+    func startAudioMixer() {
+        mic.isMixing = true
+        setAudioChannelsMap(channelsMap: [0: 0, 1: 1])
         updateAudioGain()
-        if !database.debug.audioMixer {
-            updateMicDelay()
-            media.setAudioMixer(settings: nil)
-            if !mic.mixedMics.isEmpty {
-                mic.mixedMics = []
-            }
-            updateMacScreenCaptureMics()
+    }
+
+    func stopAudioMixer() {
+        mic.isMixing = false
+        media.setAudioMixer(settings: nil)
+        if !mic.mixedMics.isEmpty {
+            mic.mixedMics = []
         }
+    }
+
+    func updateAudioMixerGain() {
+        updateAudioMixer()
+        media.setAudioGain(gain: pow(10, database.audio.gainDb / 20.0))
     }
 
     func getAudioMixerIosMic() -> SettingsMicsMic? {
@@ -100,14 +105,6 @@ extension Model {
                                         channelsMap: makeAudioInputChannelsMap(),
                                         gain: pow(10, mic.gainDb / 20),
                                         delay: mic.delay.clamped(to: micDelayRange))
-    }
-
-    private func makeAudioEncoderChannelsMap() -> [Int: Int] {
-        if database.debug.audioMixer {
-            [0: 0, 1: 1]
-        } else {
-            makeAudioInputChannelsMap()
-        }
     }
 
     private func makeAudioInputChannelsMap() -> [Int: Int] {

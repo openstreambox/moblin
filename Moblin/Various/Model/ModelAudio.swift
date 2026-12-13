@@ -291,11 +291,11 @@ extension Model {
     }
 
     func updateMicDelay() {
-        if database.debug.audioMixer {
+        guard !database.debug.audioMixer else {
             updateAudioMixer()
-        } else {
-            media.setAudioDelay(delay: getMicById(id: mic.current.id)?.delay ?? 0)
+            return
         }
+        media.setAudioDelay(delay: getMicById(id: mic.current.id)?.delay ?? 0)
     }
 
     func selectMicDefault(mic: SettingsMicsMic) {

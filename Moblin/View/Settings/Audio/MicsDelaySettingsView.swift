@@ -21,9 +21,10 @@ private struct MicDelayView: View {
                     }
                 )
                 .onChange(of: mic.delay) { _ in
-                    if !model.database.debug.audioMixer {
-                        model.updateMicDelay()
+                    guard !model.database.debug.audioMixer else {
+                        return
                     }
+                    model.updateMicDelay()
                 }
                 Text("\(formatTwoDecimals(mic.delay)) s")
                     .frame(width: 60)

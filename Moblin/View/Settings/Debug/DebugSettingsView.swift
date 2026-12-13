@@ -13,7 +13,7 @@ private struct AudioMixerView: View {
                 if model.stream.enabled {
                     model.reloadStreamIfEnabled(stream: model.stream)
                 } else {
-                    model.updateAudioMixerEnabled()
+                    model.reloadAudio()
                 }
             }
     }
