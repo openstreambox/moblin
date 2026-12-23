@@ -255118,6 +255118,9 @@
         }
       }
     },
+    "Show all settings (%lld hidden)" : {
+
+    },
     "Show altitude" : {
       "localizations" : {
         "de" : {
