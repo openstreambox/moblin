@@ -33,6 +33,9 @@ private struct SettingsFormView: View {
             }
             if !searchText.isEmpty {
                 SettingsSearchResultsView(items: searchItems, text: searchText)
+                Section {
+                    Toggle("Show all settings", isOn: $database.showAllSettings)
+                }
             } else {
                 SettingsContentView(database: database)
             }
@@ -64,6 +67,9 @@ struct SettingsView: View {
     var body: some View {
         SettingsFormView(database: database, searchText: searchText, searchItems: searchItems)
             .onChange(of: searchText.isEmpty) { _ in
+                updateSearchItems()
+            }
+            .onChange(of: database.showAllSettings) { _ in
                 updateSearchItems()
             }
             .onAppear {
