@@ -2,6 +2,22 @@ import AVFoundation
 @testable import Moblin
 import Testing
 
+private final class EncodedAudio: AudioEncoderDelegate, @unchecked Sendable {
+    private var latestPresentationTimeStamp: CMTime = .zero
+
+    func audioEncoderOutputFormat(_: AVAudioFormat) {}
+
+    func audioEncoderOutputBuffer(_: AVAudioCompressedBuffer, _ presentationTimeStamp: CMTime) {
+        latestPresentationTimeStamp = presentationTimeStamp
+    }
+
+    func age() -> Double {
+        processorPipelineQueue.sync {
+            (currentPresentationTimeStamp() - latestPresentationTimeStamp).seconds
+        }
+    }
+}
+
 struct AudioUnitSuite {
     @Test
     func calcAudioLevelPeakFloat32() {
@@ -106,5 +122,53 @@ struct AudioUnitSuite {
             count: 8
         ))
         #expect(samples == [100, 100, -200, -200, 300, 300, -400, -400])
+    }
+
+    @Test
+    func silenceUntilMicIsBackAfterInterruption() async throws {
+        let processor = Processor(delegate: RtmpModelMock(), colorRange: .full)
+        let audio = processor.audio
+        let encodedAudio = EncodedAudio()
+        audio.startEncoding(encodedAudio)
+        defer {
+            audio.stopEncoding()
+            audio.stopRunning()
+        }
+        appendMicAudio(processor)
+        NotificationCenter.default.post(name: .AVCaptureSessionWasInterrupted, object: audio.session)
+        try await Task.sleep(for: .seconds(1))
+        #expect(encodedAudio.age() < 0.5)
+        NotificationCenter.default.post(name: .AVCaptureSessionInterruptionEnded, object: audio.session)
+        try await Task.sleep(for: .seconds(1))
+        #expect(encodedAudio.age() < 0.5)
+        appendMicAudio(processor)
+        try await Task.sleep(for: .seconds(1))
+        #expect(encodedAudio.age() > 0.5)
+    }
+
+    @Test
+    func restartMicAfterRuntimeError() async throws {
+        let audio = Processor(delegate: RtmpModelMock(), colorRange: .full).audio
+        audio.startRunning()
+        defer {
+            audio.stopRunning()
+        }
+        audio.session.stopRunning()
+        #expect(!audio.session.isRunning)
+        NotificationCenter.default.post(name: .AVCaptureSessionRuntimeError, object: audio.session)
+        try await Task.sleep(for: .seconds(2))
+        #expect(audio.session.isRunning)
+    }
+
+    private func appendMicAudio(_ processor: Processor) {
+        let output = AVCaptureAudioDataOutput()
+        let sampleBuffer = createSampleBuffer(createFormat(.pcmFormatInt16, 1, true),
+                                              0,
+                                              currentPresentationTimeStamp())
+        processorPipelineQueue.sync {
+            processor.audio.captureOutput(output,
+                                          didOutput: sampleBuffer,
+                                          from: AVCaptureConnection(inputPorts: [], output: output))
+        }
     }
 }
