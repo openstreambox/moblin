@@ -189,6 +189,10 @@ final class AudioUnit: NSObject, @unchecked Sendable {
                                                selector: #selector(sessionInterruptionEnded),
                                                name: .AVCaptureSessionInterruptionEnded,
                                                object: session)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(sessionRuntimeError),
+                                               name: .AVCaptureSessionRuntimeError,
+                                               object: session)
     }
 
     private var inputSourceFormat: AudioStreamBasicDescription? {
@@ -224,18 +228,34 @@ final class AudioUnit: NSObject, @unchecked Sendable {
     private func sessionWasInterrupted(_ notification: NSNotification) {
         let reason = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
         logger.info("audio-unit: Capture session interrupted with reason \(reason ?? -1)")
-        processorPipelineQueue.async { [weak self] in
-            self?.silenceTimer.startPeriodic(interval: 0.1, initial: 0) { [weak self] in
-                self?.outputSilenceWhileInterrupted()
-            }
-        }
+        startSilenceTimer()
     }
 
     @objc
     private func sessionInterruptionEnded(_: NSNotification) {
         logger.info("audio-unit: Capture session interruption ended")
-        processorPipelineQueue.async {
-            self.silenceTimer.stop()
+    }
+
+    @objc
+    private func sessionRuntimeError(_ notification: NSNotification) {
+        let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
+        logger.info("audio-unit: Capture session runtime error \(error?.code.rawValue ?? -1)")
+        startSilenceTimer()
+        processorPipelineQueue.asyncAfter(deadline: .now() + .milliseconds(500)) {
+            guard self.isRunning else {
+                return
+            }
+            processorControlQueue.async {
+                self.session.startRunning()
+            }
+        }
+    }
+
+    private func startSilenceTimer() {
+        processorPipelineQueue.async { [weak self] in
+            self?.silenceTimer.startPeriodic(interval: 0.1, initial: 0) { [weak self] in
+                self?.outputSilenceWhileInterrupted()
+            }
         }
     }
 
@@ -303,6 +323,7 @@ final class AudioUnit: NSObject, @unchecked Sendable {
         if isOutputtingSilence {
             logger.info("audio-unit: Microphone audio resumed.")
             isOutputtingSilence = false
+            silenceTimer.stop()
             outputBuiltinSilence(until: presentationTimeStamp)
         }
         latestBuiltinSampleBuffer = sampleBuffer

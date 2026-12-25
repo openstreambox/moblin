@@ -382,6 +382,16 @@ extension Model {
         }
     }
 
+    @objc nonisolated func handleMediaServicesWereReset(notification _: Notification) {
+        logger.info("audio: Media services were reset")
+        DispatchQueue.main.async {
+            self.setupAudioSession()
+            if self.mic.current.isAudioSession() {
+                self.selectMicDefault(mic: self.mic.current)
+            }
+        }
+    }
+
     @objc nonisolated func handleAudioAvailableInputsChange(notification _: Notification) {
         DispatchQueue.main.async {
             self.updateAudioSessionMicsAsync()

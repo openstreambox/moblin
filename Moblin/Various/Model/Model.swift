@@ -1249,6 +1249,10 @@ final class Model: NSObject, ObservableObject {
         addObserver(UIApplication.willResignActiveNotification, #selector(handleApplicationDidChangeActive))
         addObserver(UIApplication.didBecomeActiveNotification, #selector(handleApplicationDidChangeActive))
         addObserver(AVAudioSession.routeChangeNotification, #selector(handleAudioRouteChange))
+        addObserver(
+            AVAudioSession.mediaServicesWereResetNotification,
+            #selector(handleMediaServicesWereReset)
+        )
         if #available(iOS 26, *) {
             addObserver(
                 AVAudioSession.availableInputsChangeNotification,
