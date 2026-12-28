@@ -1,0 +1,52 @@
+# Known SRTLA receivers for SrtlaReceiverInteropSuite. Each listens for SRTLA on a
+# loopback port of the host and forwards SRT to a sink that the suite opens on the host.
+name: moblin-srtla-receivers
+
+x-cmake: &cmake
+  build:
+    context: .
+    dockerfile: Dockerfile.cmake
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  restart: unless-stopped
+
+services:
+  belabox:
+    build:
+      context: .
+      dockerfile: Dockerfile.belabox
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+    command: ["5000", "host.docker.internal", "57201"]
+    ports: ["127.0.0.1:57101:5000/udp"]
+  irlserver:
+    <<: *cmake
+    build:
+      context: .
+      dockerfile: Dockerfile.cmake
+      args:
+        REPOSITORY: https://github.com/irlserver/srtla
+        COMMIT: 877dc16e36d3fef421f9cffd345b54a526020732
+    command: ["--srtla_port", "5000", "--srt_hostname", "host.docker.internal", "--srt_port", "57202"]
+    ports: ["127.0.0.1:57102:5000/udp"]
+  openirl:
+    <<: *cmake
+    build:
+      context: .
+      dockerfile: Dockerfile.cmake
+      args:
+        REPOSITORY: https://github.com/OpenIRL/srtla
+        COMMIT: 2b19d400d88f2a35ad225d2ea048c04335e69803
+    command: ["--srtla_port", "5000", "--srt_hostname", "host.docker.internal", "--srt_port", "57203"]
+    ports: ["127.0.0.1:57103:5000/udp"]
+  ceralive:
+    <<: *cmake
+    build:
+      context: .
+      dockerfile: Dockerfile.cmake
+      args:
+        REPOSITORY: https://github.com/CERALIVE/srtla
+        COMMIT: e6b5b7f215813b6191bbf531e7a752c30bc4c2b7
+    command: ["--srtla_port", "5000", "--srt_hostname", "host.docker.internal", "--srt_port", "57204"]
+    ports: ["127.0.0.1:57104:5000/udp"]
